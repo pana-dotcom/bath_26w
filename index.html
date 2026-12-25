@@ -1,16 +1,446 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>入浴実験 音声案内</title><style>
-body{margin:0;font-family:'Yu Gothic',Meiryo,sans-serif;background:#f3f6fa;color:#152238}main{box-sizing:border-box;min-height:100dvh;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:24px;padding:30px 22px;text-align:center}h1{font-size:clamp(20px,3vw,30px)}#start{background:#075cb7;color:white;font-size:23px;font-weight:bold;padding:18px 38px;border-radius:14px}#instruction{width:100%;max-width:1100px;font-weight:bold;line-height:1.55}#instruction span{display:block;white-space:nowrap}#status{font-size:19px;color:#43536b}#warning{color:#a12a1d;font-size:16px}[hidden]{display:none!important}
-</style></head><body><main><h1>入浴実験 音声案内</h1><div id="start">Enterキーを押して開始（音声ロック解除）</div><div id="instruction" role="status" aria-live="polite"></div><div id="status">開始後は自動で進行します。</div><div id="warning" aria-live="polite"></div></main><script>
-(()=>{'use strict';
-const events=[[30,'サーモカメラを撮影してください'],[120,'血圧を測定してください'],[180,'浴室に移動し、脱衣を開始してください'],[240,'入浴を開始してください'],[840,'入浴終了です。お湯を抜いて、浴室を出ずに服を着替えてください'],[930,'脱衣所に移動してください'],[960,'サーモカメラを撮影してください'],[1050,'血圧を測定してください'],[1110,'Forms15に回答してください'],[1260,'サーモカメラを撮影してください'],[1350,'血圧を測定してください'],[1410,'Forms15に回答してください'],[1740,'サーモカメラを撮影してください'],[1830,'血圧を測定してください'],[1890,'Forms14に回答してください'],[2010,'２階へ移動を開始してください']];
-const startEl=document.getElementById('start'),instruction=document.getElementById('instruction'),status=document.getElementById('status'),warning=document.getElementById('warning');let started=false,startTime=0,index=0,audio=null,lines=[],currentSpeech=null;
-function show(text){const split={'開始しました。最初の案内をお待ちください。':['開始しました。','最初の案内をお待ちください。'],'浴室に移動し、脱衣を開始してください':['浴室に移動し、','脱衣を開始してください'],'入浴終了です。お湯を抜いて、浴室を出ずに服を着替えてください':['入浴終了です。','お湯を抜いて、','浴室を出ずに服を着替えてください']};lines=split[text]||[text];instruction.replaceChildren();lines.forEach(t=>{const span=document.createElement('span');span.textContent=t;instruction.append(span)});fit()}
-function fit(){const w=Math.min(instruction.clientWidth,innerWidth-44);if(w<=0)return;let size=Math.min(60,Math.max(28,innerWidth*.052));const c=document.createElement('canvas').getContext('2d');c.font=`bold ${size}px ${getComputedStyle(instruction).fontFamily}`;const max=Math.max(...lines.map(t=>c.measureText(t).width));if(max>w)size*=w/max;instruction.style.fontSize=Math.max(12,size-1)+'px'}addEventListener('resize',fit);
-async function wake(){if(!started||document.visibilityState!=='visible'||!('wakeLock'in navigator))return;try{await navigator.wakeLock.request('screen')}catch(e){warning.textContent='画面オフ防止を有効にできませんでした。Windowsのスリープ設定を確認してください。'}}
-function chime(){const now=audio.currentTime;[[660,0],[880,.17]].forEach(([freq,offset])=>{const o=audio.createOscillator(),g=audio.createGain();o.type='sine';o.frequency.value=freq;g.gain.setValueAtTime(.0001,now+offset);g.gain.exponentialRampToValueAtTime(.12,now+offset+.025);g.gain.exponentialRampToValueAtTime(.0001,now+offset+.65);o.connect(g).connect(audio.destination);o.start(now+offset);o.stop(now+offset+.67)})}
-function announce(text){chime();setTimeout(()=>{const synth=speechSynthesis;synth.cancel();
-// 「出ずに」の誤読を防ぐ。表示は漢字のまま、読み上げのみひらがなにする。
-const spoken=text.replaceAll('出ずに','でずに');const u=new SpeechSynthesisUtterance(spoken);u.lang='ja-JP';u.rate=1;u.pitch=1;u.volume=1;const voices=synth.getVoices();const voice=voices.find(v=>v.lang.toLowerCase()==='ja-jp')||voices.find(v=>v.lang.toLowerCase().startsWith('ja'));if(voice)u.voice=voice;currentSpeech=u;u.onerror=()=>{warning.textContent='音声再生に問題が発生しました。Edgeの音量・日本語音声を確認してください。'};synth.speak(u)},900)}
-function tick(){if(!started||index>=events.length)return;const elapsed=(performance.now()-startTime)/1000;if(elapsed<events[index][0])return;const first=index;while(index<events.length&&elapsed>=events[index][0])index++;const k=index-1;if(k>first||elapsed-events[k][0]>5)warning.textContent='注意：案内が遅延しました。PCのスリープや負荷を確認してください。';show(events[k][1]);status.textContent=index===events.length?'すべての案内が終了しました。':`案内 ${index} / ${events.length}`;announce(events[k][1])}
-document.addEventListener('keydown',async e=>{if(e.key!=='Enter'||e.repeat||started)return;e.preventDefault();try{audio=new(window.AudioContext||window.webkitAudioContext)();await audio.resume()}catch(err){warning.textContent='音声を初期化できませんでした。';return}started=true;startTime=performance.now();chime();startEl.hidden=true;show('開始しました。最初の案内をお待ちください。');status.textContent='音声案内を実行中';wake();tick();setInterval(tick,100)});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){wake();tick()}});show('Enterキーを押してください');
-})();</script></body></html>
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>入浴実験 音声案内</title>
+
+<style>
+body{
+  margin:0;
+  font-family:'Yu Gothic',Meiryo,sans-serif;
+  background:#f3f6fa;
+  color:#152238;
+}
+
+main{
+  box-sizing:border-box;
+  min-height:100dvh;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:center;
+  gap:24px;
+  padding:30px 22px;
+  text-align:center;
+}
+
+h1{
+  font-size:clamp(20px,3vw,30px);
+}
+
+#start{
+  background:#075cb7;
+  color:white;
+  font-size:23px;
+  font-weight:bold;
+  padding:18px 38px;
+  border-radius:14px;
+}
+
+#instruction{
+  width:100%;
+  max-width:1100px;
+  font-weight:bold;
+  line-height:1.55;
+}
+
+#instruction span{
+  display:block;
+  white-space:nowrap;
+}
+
+#status{
+  font-size:19px;
+  color:#43536b;
+}
+
+#warning{
+  color:#a12a1d;
+  font-size:16px;
+}
+
+[hidden]{
+  display:none!important;
+}
+</style>
+</head>
+
+<body>
+<main>
+
+<h1>入浴実験 音声案内</h1>
+
+<div id="start">
+Enterキーを押して開始（音声ロック解除）
+</div>
+
+<div id="instruction" role="status" aria-live="polite"></div>
+
+<div id="status">
+開始後は自動で進行します。
+</div>
+
+<div id="warning" aria-live="polite"></div>
+
+</main>
+
+<script>
+(()=>{
+'use strict';
+
+const events=[
+  [30,'サーモカメラを撮影してください'],
+  [120,'血圧を測定してください'],
+  [180,'浴室に移動し、脱衣を開始してください'],
+  [240,'入浴を開始してください'],
+  [840,'入浴終了です。お湯を抜いて、浴室を出ずに服を着替えてください'],
+
+  // 修正②
+  [930,'脱衣所に移動し、椅子に座ってください'],
+
+  [960,'サーモカメラを撮影してください'],
+  [1050,'血圧を測定してください'],
+  [1110,'Forms15に回答してください'],
+  [1260,'サーモカメラを撮影してください'],
+  [1350,'血圧を測定してください'],
+  [1410,'Forms15に回答してください'],
+  [1740,'サーモカメラを撮影してください'],
+  [1830,'血圧を測定してください'],
+  [1890,'Forms14に回答してください'],
+  [2010,'２階へ移動を開始してください']
+];
+
+const startEl=document.getElementById('start');
+const instruction=document.getElementById('instruction');
+const status=document.getElementById('status');
+const warning=document.getElementById('warning');
+
+let started=false;
+let startTime=0;
+let index=0;
+let audio=null;
+let lines=[];
+let currentSpeech=null;
+
+
+// ==============================
+// 画面表示
+// ==============================
+
+function show(text){
+
+  const split={
+
+    '開始しました。最初の案内をお待ちください。':[
+      '開始しました。',
+      '最初の案内をお待ちください。'
+    ],
+
+    '浴室に移動し、脱衣を開始してください':[
+      '浴室に移動し、',
+      '脱衣を開始してください'
+    ],
+
+    '入浴終了です。お湯を抜いて、浴室を出ずに服を着替えてください':[
+      '入浴終了です。',
+      'お湯を抜いて、',
+      '浴室を出ずに服を着替えてください'
+    ],
+
+    // 修正②：表示時の改行
+    '脱衣所に移動し、椅子に座ってください':[
+      '脱衣所に移動し、',
+      '椅子に座ってください'
+    ]
+
+  };
+
+  lines=split[text]||[text];
+
+  instruction.replaceChildren();
+
+  lines.forEach(t=>{
+    const span=document.createElement('span');
+    span.textContent=t;
+    instruction.append(span);
+  });
+
+  fit();
+}
+
+
+// ==============================
+// 文字サイズ自動調整
+// ==============================
+
+function fit(){
+
+  const w=Math.min(
+    instruction.clientWidth,
+    innerWidth-44
+  );
+
+  if(w<=0)return;
+
+  let size=Math.min(
+    60,
+    Math.max(28,innerWidth*.052)
+  );
+
+  const c=document.createElement('canvas').getContext('2d');
+
+  c.font=`bold ${size}px ${getComputedStyle(instruction).fontFamily}`;
+
+  const max=Math.max(
+    ...lines.map(t=>c.measureText(t).width)
+  );
+
+  if(max>w){
+    size*=w/max;
+  }
+
+  instruction.style.fontSize=Math.max(12,size-1)+'px';
+}
+
+addEventListener('resize',fit);
+
+
+// ==============================
+// 画面スリープ防止
+// ==============================
+
+async function wake(){
+
+  if(
+    !started||
+    document.visibilityState!=='visible'||
+    !('wakeLock'in navigator)
+  )return;
+
+  try{
+    await navigator.wakeLock.request('screen');
+  }
+  catch(e){
+    warning.textContent=
+      '画面オフ防止を有効にできませんでした。Windowsのスリープ設定を確認してください。';
+  }
+}
+
+
+// ==============================
+// チャイム音
+// ==============================
+
+function chime(){
+
+  const now=audio.currentTime;
+
+  [[660,0],[880,.17]].forEach(([freq,offset])=>{
+
+    const o=audio.createOscillator();
+    const g=audio.createGain();
+
+    o.type='sine';
+    o.frequency.value=freq;
+
+    g.gain.setValueAtTime(.0001,now+offset);
+
+    g.gain.exponentialRampToValueAtTime(
+      .12,now+offset+.025
+    );
+
+    g.gain.exponentialRampToValueAtTime(
+      .0001,now+offset+.65
+    );
+
+    o.connect(g).connect(audio.destination);
+
+    o.start(now+offset);
+    o.stop(now+offset+.67);
+
+  });
+}
+
+
+// ==============================
+// 音声読み上げ
+// ==============================
+
+function announce(text){
+
+  chime();
+
+  setTimeout(()=>{
+
+    const synth=speechSynthesis;
+
+    synth.cancel();
+
+    // ==========================
+    // 読み上げ専用の文字変換
+    // ==========================
+
+    let spoken=text;
+
+    // 「出ずに」の誤読防止
+    spoken=spoken.replaceAll(
+      '出ずに',
+      'でずに'
+    );
+
+    // 修正①：「脱衣所」の発音を固定
+    spoken=spoken.replaceAll(
+      '脱衣所',
+      'だついじょ'
+    );
+
+    // ==========================
+
+    const u=new SpeechSynthesisUtterance(spoken);
+
+    u.lang='ja-JP';
+    u.rate=1;
+    u.pitch=1;
+    u.volume=1;
+
+    const voices=synth.getVoices();
+
+    const voice=
+      voices.find(v=>v.lang.toLowerCase()==='ja-jp')||
+      voices.find(v=>v.lang.toLowerCase().startsWith('ja'));
+
+    if(voice){
+      u.voice=voice;
+    }
+
+    currentSpeech=u;
+
+    u.onerror=()=>{
+      warning.textContent=
+        '音声再生に問題が発生しました。Edgeの音量・日本語音声を確認してください。';
+    };
+
+    synth.speak(u);
+
+  },900);
+}
+
+
+// ==============================
+// 時刻判定
+// ==============================
+
+function tick(){
+
+  if(!started||index>=events.length)return;
+
+  const elapsed=(performance.now()-startTime)/1000;
+
+  if(elapsed<events[index][0])return;
+
+  const first=index;
+
+  while(
+    index<events.length&&
+    elapsed>=events[index][0]
+  ){
+    index++;
+  }
+
+  const k=index-1;
+
+  if(
+    k>first||
+    elapsed-events[k][0]>5
+  ){
+    warning.textContent=
+      '注意：案内が遅延しました。PCのスリープや負荷を確認してください。';
+  }
+
+  show(events[k][1]);
+
+  status.textContent=
+    index===events.length
+      ?'すべての案内が終了しました。'
+      :`案内 ${index} / ${events.length}`;
+
+  announce(events[k][1]);
+}
+
+
+// ==============================
+// Enterキーで開始
+// ==============================
+
+document.addEventListener('keydown',async e=>{
+
+  if(
+    e.key!=='Enter'||
+    e.repeat||
+    started
+  )return;
+
+  e.preventDefault();
+
+  try{
+
+    audio=new(
+      window.AudioContext||
+      window.webkitAudioContext
+    )();
+
+    await audio.resume();
+
+  }
+  catch(err){
+
+    warning.textContent=
+      '音声を初期化できませんでした。';
+
+    return;
+  }
+
+  started=true;
+
+  startTime=performance.now();
+
+  chime();
+
+  startEl.hidden=true;
+
+  show(
+    '開始しました。最初の案内をお待ちください。'
+  );
+
+  status.textContent='音声案内を実行中';
+
+  wake();
+
+  tick();
+
+  setInterval(tick,100);
+
+});
+
+
+// ==============================
+// 画面復帰時
+// ==============================
+
+document.addEventListener('visibilitychange',()=>{
+
+  if(document.visibilityState==='visible'){
+    wake();
+    tick();
+  }
+
+});
+
+show('Enterキーを押してください');
+
+})();
+</script>
+
+</body>
+</html>
